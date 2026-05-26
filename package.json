@@ -1,0 +1,11 @@
+{
+  "name": "@shapeshift-labs/frontier-realtime-server",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Reserved placeholder for Frontier authoritative realtime server runtime.",
+  "repository": {
+    "type": "git",
+    "url": "git+ssh://git@github.com/siliconjungle/-shapeshift-labs-frontier-realtime-server.git"
+  },
+  "license": "MIT"
+}
