@@ -20,10 +20,15 @@ import type {
   RealtimeServerCommandContext,
   RealtimeServerRoom
 } from './types.js';
+import { createRealtimeSessionStore } from './session.js';
 
 interface MutableClient extends RealtimeServerClient {
   lastSeenMs: number;
   lastCommandSeq: number;
+  lastSeenTick?: number;
+  sessionId?: string;
+  resumeToken?: string;
+  resumed?: boolean;
   commandsThisTick: number;
   rateTick: number;
 }
@@ -42,6 +47,12 @@ export function createRealtimeRoom<
     startTimeMs: options.startTimeMs
   });
   const history = createSnapshotHistory<TClientSnapshot>({ capacity: options.historyCapacity ?? 128 });
+  const sessions = options.enableSessions === false ? null : createRealtimeSessionStore({
+    ttlMs: options.sessionTtlMs,
+    now,
+    makeSessionId: options.makeSessionId,
+    makeResumeToken: options.makeResumeToken
+  });
   const maxQueuedCommands = options.maxQueuedCommands ?? 4096;
   const maxCommandsPerClientPerTick = options.maxCommandsPerClientPerTick ?? 64;
   if (!Number.isSafeInteger(maxQueuedCommands) || maxQueuedCommands < 1) throw new TypeError('maxQueuedCommands must be positive');
@@ -90,22 +101,37 @@ export function createRealtimeRoom<
     get queuedCommands() {
       return queue.length;
     },
-    join(clientId: RealtimeClientId) {
+    join(clientId: RealtimeClientId, joinOptions = {}) {
       const joinedAtMs = now();
+      const sessionResult = sessions?.resume({
+        clientId,
+        roomId: options.roomId,
+        sessionId: joinOptions.sessionId,
+        resumeToken: joinOptions.resumeToken,
+        lastSeenTick: joinOptions.lastSeenTick
+      });
       clients.set(clientId, {
         clientId,
         joinedAtMs,
         lastSeenMs: joinedAtMs,
-        lastCommandSeq: 0,
+        lastCommandSeq: sessionResult?.session.lastCommandSeq ?? 0,
         commandsThisTick: 0,
-        rateTick: clock.tick
+        rateTick: clock.tick,
+        sessionId: sessionResult?.session.sessionId,
+        resumeToken: sessionResult?.session.resumeToken,
+        resumed: sessionResult?.resumed,
+        lastSeenTick: sessionResult?.session.lastSeenTick
       });
       return {
         version: 1,
         type: 'welcome',
         roomId: options.roomId,
         clientId,
-        snapshot: buildSnapshot(clientId)
+        snapshot: buildSnapshot(clientId),
+        sessionId: sessionResult?.session.sessionId,
+        resumeToken: sessionResult?.session.resumeToken,
+        resumed: sessionResult?.resumed,
+        lastSeenTick: sessionResult?.session.lastSeenTick
       };
     },
     leave(clientId: RealtimeClientId) {
@@ -142,6 +168,8 @@ export function createRealtimeRoom<
       if (queue.length >= maxQueuedCommands) return reject(normalized, 'queue full');
       activeClient.commandsThisTick++;
       activeClient.lastSeenMs = now();
+      activeClient.lastSeenTick = clock.tick;
+      sessions?.touch(activeClient.clientId, options.roomId, clock.tick, activeClient.lastCommandSeq);
       queue.push(normalized);
       queue.sort(compareCommands);
       return { accepted: true, queued: true };
@@ -172,12 +200,16 @@ export function createRealtimeRoom<
           const rejection = normalizeValidationRejection(command, validation);
           client.lastCommandSeq = Math.max(client.lastCommandSeq, command.seq);
           client.lastSeenMs = context.nowMs;
+          client.lastSeenTick = clock.tick;
+          sessions?.touch(client.clientId, options.roomId, clock.tick, client.lastCommandSeq);
           rejected.push(rejection);
           continue;
         }
         state = options.applyCommand(state, command, context);
         client.lastCommandSeq = Math.max(client.lastCommandSeq, command.seq);
         client.lastSeenMs = context.nowMs;
+        client.lastSeenTick = clock.tick;
+        sessions?.touch(client.clientId, options.roomId, clock.tick, client.lastCommandSeq);
         accepted.push({ clientId: command.clientId, seq: command.seq, commandId: command.id });
       }
 
@@ -204,12 +236,16 @@ export function createRealtimeRoom<
     snapshotFor(clientId?: RealtimeClientId) {
       return buildSnapshot(clientId);
     },
+    snapshotWindow(fromTick, toTick) {
+      return history.window(fromTick, toTick);
+    },
     client(clientId: RealtimeClientId) {
       return clients.get(clientId) ?? null;
     },
     getStats(): RealtimeRoomStats {
       return {
         clients: clients.size,
+        sessions: sessions?.size ?? 0,
         queuedCommands: queue.length,
         acceptedCommands,
         rejectedCommands,

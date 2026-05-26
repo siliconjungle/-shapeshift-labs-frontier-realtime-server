@@ -6,10 +6,15 @@ import { fileURLToPath } from 'node:url';
 const packageDir = path.dirname(fileURLToPath(import.meta.url));
 const documentsDir = path.dirname(packageDir);
 const realtimeDir = path.join(documentsDir, 'frontier-realtime');
+const eventLogDir = path.join(documentsDir, 'frontier-event-log');
 
 linkLocalPackage('@shapeshift-labs/frontier-realtime', realtimeDir);
+linkLocalPackage('@shapeshift-labs/frontier-event-log', eventLogDir);
 if (fs.existsSync(path.join(realtimeDir, 'package.json'))) {
   execFileSync('npm', ['--prefix', realtimeDir, 'run', 'build'], { stdio: 'inherit' });
+}
+if (fs.existsSync(path.join(eventLogDir, 'package.json'))) {
+  execFileSync('npm', ['--prefix', eventLogDir, 'run', 'build'], { stdio: 'inherit' });
 }
 
 fs.rmSync(path.join(packageDir, 'dist'), { recursive: true, force: true });
@@ -35,7 +40,8 @@ function resolveTsc() {
   const command = process.platform === 'win32' ? 'tsc.cmd' : 'tsc';
   const candidates = [
     path.join(packageDir, 'node_modules', '.bin', command),
-    path.join(realtimeDir, 'node_modules', '.bin', command)
+    path.join(realtimeDir, 'node_modules', '.bin', command),
+    path.join(eventLogDir, 'node_modules', '.bin', command)
   ];
   for (const candidate of candidates) {
     if (fs.existsSync(candidate)) return candidate;

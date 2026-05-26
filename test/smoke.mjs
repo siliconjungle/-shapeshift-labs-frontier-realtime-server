@@ -3,15 +3,24 @@ import { createCommandSource } from '@shapeshift-labs/frontier-realtime';
 import {
   createRateLimiter,
   createRealtimeRoom,
+  createRealtimeSessionStore,
   createSnapshotHistory
 } from '../dist/index.js';
+import {
+  appendRealtimeStepToEventLog,
+  createRealtimeEventLog,
+  createRealtimeEventLog as createRealtimeEventLogSubpath
+} from '../dist/event-log.js';
 import { createSnapshotHistory as createSnapshotHistorySubpath } from '../dist/history.js';
 import { createRateLimiter as createRateLimiterSubpath } from '../dist/rate-limit.js';
 import { createRealtimeRoom as createRealtimeRoomSubpath } from '../dist/room.js';
+import { createRealtimeSessionStore as createRealtimeSessionStoreSubpath } from '../dist/session.js';
 
 assert.strictEqual(createSnapshotHistorySubpath, createSnapshotHistory);
 assert.strictEqual(createRateLimiterSubpath, createRateLimiter);
 assert.strictEqual(createRealtimeRoomSubpath, createRealtimeRoom);
+assert.strictEqual(createRealtimeSessionStoreSubpath, createRealtimeSessionStore);
+assert.strictEqual(createRealtimeEventLogSubpath, createRealtimeEventLog);
 
 {
   let now = 1000;
@@ -28,6 +37,8 @@ assert.strictEqual(createRealtimeRoomSubpath, createRealtimeRoom);
   const welcome = room.join('client-a');
 
   assert.strictEqual(welcome.type, 'welcome');
+  assert.ok(welcome.sessionId);
+  assert.ok(welcome.resumeToken);
   assert.strictEqual(welcome.snapshot.state.x, 0);
   assert.strictEqual(room.getStats().clients, 1);
 
@@ -46,6 +57,7 @@ assert.strictEqual(createRealtimeRoomSubpath, createRealtimeRoom);
   assert.strictEqual(step.snapshot.lastCommandSeqByClient['client-a'], 2);
   assert.strictEqual(step.messages[0].type, 'snapshot');
   assert.strictEqual(room.client('client-a').lastCommandSeq, 2);
+  assert.strictEqual(room.snapshotWindow(0).at(-1).tick, step.tick);
   assert.strictEqual(room.getStats().acceptedCommands, 2);
 
   assert.strictEqual(room.enqueue(first).rejection.reason, 'duplicate or old command');
@@ -58,6 +70,14 @@ assert.strictEqual(createRealtimeRoomSubpath, createRealtimeRoom);
   assert.strictEqual(rejectedStep.snapshot.lastCommandSeqByClient['client-a'], rejected.seq);
   assert.strictEqual(room.enqueue(rejected).rejection.reason, 'duplicate or old command');
 
+  assert.strictEqual(room.leave('client-a'), true);
+  const resumed = room.join('client-a', {
+    sessionId: welcome.sessionId,
+    resumeToken: welcome.resumeToken,
+    lastSeenTick: step.tick
+  });
+  assert.strictEqual(resumed.resumed, true);
+  assert.strictEqual(room.client('client-a').lastCommandSeq, rejected.seq);
   assert.strictEqual(room.leave('client-a'), true);
   assert.strictEqual(room.enqueue(source.create('move', { dx: 1 }, { roomId: 'room-1' })).rejection.reason, 'unknown client');
 }
@@ -88,6 +108,30 @@ assert.strictEqual(createRealtimeRoomSubpath, createRealtimeRoom);
   assert.strictEqual(limiter.allow('client-a').allowed, true);
   limiter.reset('client-a');
   assert.strictEqual(limiter.allow('client-a', 2).allowed, true);
+}
+
+{
+  let now = 10;
+  const store = createRealtimeSessionStore({ now: () => now, ttlMs: 100 });
+  const session = store.create('a', 'room', 1, 7);
+  const resumed = store.resume({ clientId: 'a', roomId: 'room', sessionId: session.sessionId, resumeToken: session.resumeToken });
+  assert.strictEqual(resumed.resumed, true);
+  assert.strictEqual(resumed.session.lastCommandSeq, 7);
+  now = 1000;
+  assert.strictEqual(store.sweep(), 1);
+}
+
+{
+  const log = createRealtimeEventLog({ capacity: 8 });
+  const room = createRealtimeRoom({
+    roomId: 'events',
+    initialState: { x: 0 },
+    applyCommand: (state) => state
+  });
+  room.join('client-a');
+  const records = appendRealtimeStepToEventLog(log, 'events', room.step());
+  assert.strictEqual(records.length, 1);
+  assert.strictEqual(log.read(0).records[0].value.kind, 'realtime-snapshot');
 }
 
 console.log('frontier realtime server smoke passed');

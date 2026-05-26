@@ -34,6 +34,10 @@ export interface RealtimeServerClient {
   readonly joinedAtMs: RealtimeTimestampMs;
   readonly lastSeenMs: RealtimeTimestampMs;
   readonly lastCommandSeq: number;
+  readonly sessionId?: string;
+  readonly resumeToken?: string;
+  readonly resumed?: boolean;
+  readonly lastSeenTick?: RealtimeTick;
 }
 
 export interface RealtimeServerCommandContext<TState = unknown> {
@@ -70,6 +74,16 @@ export interface RealtimeRoomOptions<
   readonly maxQueuedCommands?: number;
   readonly maxCommandsPerClientPerTick?: number;
   readonly allowUnknownClients?: boolean;
+  readonly enableSessions?: boolean;
+  readonly sessionTtlMs?: number;
+  readonly makeSessionId?: (clientId: RealtimeClientId, roomId: RealtimeRoomId) => string;
+  readonly makeResumeToken?: (clientId: RealtimeClientId, roomId: RealtimeRoomId, sessionId: string) => string;
+}
+
+export interface RealtimeRoomJoinOptions {
+  readonly sessionId?: string;
+  readonly resumeToken?: string;
+  readonly lastSeenTick?: RealtimeTick;
 }
 
 export interface RealtimeCommandEnqueueResult {
@@ -91,6 +105,7 @@ export interface RealtimeRoomStepResult<TState, TClientSnapshot = TState> {
 
 export interface RealtimeRoomStats {
   readonly clients: number;
+  readonly sessions: number;
   readonly queuedCommands: number;
   readonly acceptedCommands: number;
   readonly rejectedCommands: number;
@@ -106,11 +121,12 @@ export interface RealtimeServerRoom<
   readonly tick: RealtimeTick;
   readonly state: TState;
   readonly queuedCommands: number;
-  join(clientId: RealtimeClientId): RealtimeServerMessage<TClientSnapshot>;
+  join(clientId: RealtimeClientId, options?: RealtimeRoomJoinOptions): RealtimeServerMessage<TClientSnapshot>;
   leave(clientId: RealtimeClientId): boolean;
   enqueue(command: TCommand): RealtimeCommandEnqueueResult;
   step(count?: number): RealtimeRoomStepResult<TState, TClientSnapshot>;
   snapshotFor(clientId?: RealtimeClientId): RealtimeSnapshot<TClientSnapshot>;
+  snapshotWindow(fromTick: RealtimeTick, toTick?: RealtimeTick): RealtimeSnapshot<TClientSnapshot>[];
   client(clientId: RealtimeClientId): RealtimeServerClient | null;
   getStats(): RealtimeRoomStats;
   clearQueue(): void;

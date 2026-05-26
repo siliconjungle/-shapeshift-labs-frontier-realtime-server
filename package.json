@@ -26,6 +26,11 @@
       "import": "./dist/history.js",
       "default": "./dist/history.js"
     },
+    "./event-log": {
+      "types": "./dist/event-log.d.ts",
+      "import": "./dist/event-log.js",
+      "default": "./dist/event-log.js"
+    },
     "./rate-limit": {
       "types": "./dist/rate-limit.d.ts",
       "import": "./dist/rate-limit.js",
@@ -36,6 +41,11 @@
       "import": "./dist/room.js",
       "default": "./dist/room.js"
     },
+    "./session": {
+      "types": "./dist/session.d.ts",
+      "import": "./dist/session.js",
+      "default": "./dist/session.js"
+    },
     "./package.json": "./package.json"
   },
   "typesVersions": {
@@ -43,11 +53,17 @@
       "history": [
         "./dist/history.d.ts"
       ],
+      "event-log": [
+        "./dist/event-log.d.ts"
+      ],
       "rate-limit": [
         "./dist/rate-limit.d.ts"
       ],
       "room": [
         "./dist/room.d.ts"
+      ],
+      "session": [
+        "./dist/session.d.ts"
       ],
       "*": [
         "./dist/index.d.ts"
@@ -65,6 +81,14 @@
   },
   "dependencies": {
     "@shapeshift-labs/frontier-realtime": "^0.1.0"
+  },
+  "peerDependencies": {
+    "@shapeshift-labs/frontier-event-log": ">=0.1.2"
+  },
+  "peerDependenciesMeta": {
+    "@shapeshift-labs/frontier-event-log": {
+      "optional": true
+    }
   },
   "scripts": {
     "build": "node build.mjs",

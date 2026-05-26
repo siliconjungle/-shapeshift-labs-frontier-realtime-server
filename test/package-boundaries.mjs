@@ -8,15 +8,21 @@ const pkg = JSON.parse(fs.readFileSync(path.join(rootDir, 'package.json'), 'utf8
 
 const expectedExports = [
   '.',
+  './event-log',
   './history',
   './rate-limit',
   './room',
+  './session',
   './package.json'
 ];
 
 assert.deepStrictEqual(Object.keys(pkg.exports).sort(), expectedExports.sort());
 assert.strictEqual(pkg.sideEffects, false);
 assert.deepStrictEqual(Object.keys(pkg.dependencies), ['@shapeshift-labs/frontier-realtime']);
+assert.deepStrictEqual(Object.keys(pkg.peerDependencies), ['@shapeshift-labs/frontier-event-log']);
+
+const rootJs = fs.readFileSync(path.join(rootDir, 'dist/index.js'), 'utf8');
+assert.strictEqual(rootJs.includes('frontier-event-log'), false);
 
 for (const [key, value] of Object.entries(pkg.exports)) {
   if (key === './package.json') continue;

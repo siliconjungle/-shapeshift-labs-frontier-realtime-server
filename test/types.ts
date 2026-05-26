@@ -1,5 +1,6 @@
 import { createCommandSource, type RealtimeCommand } from '@shapeshift-labs/frontier-realtime';
 import {
+  createRealtimeSessionStore,
   createRateLimiter,
   createRealtimeRoom,
   createSnapshotHistory,
@@ -46,3 +47,8 @@ const limiter = createRateLimiter({ capacity: 1, refillPerSecond: 1 });
 const limiter2 = createRateLimiterSubpath({ capacity: 1, refillPerSecond: 1 });
 limiter.allow('client-a');
 limiter2.allow('client-a');
+
+const sessions = createRealtimeSessionStore();
+const session = sessions.create('client-a', 'room-1');
+room.join('client-a', { sessionId: session.sessionId, resumeToken: session.resumeToken });
+room.snapshotWindow(0);

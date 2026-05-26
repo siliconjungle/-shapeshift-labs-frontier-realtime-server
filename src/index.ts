@@ -1,6 +1,7 @@
 export { createSnapshotHistory } from './history.js';
 export { createRateLimiter } from './rate-limit.js';
 export { createRealtimeRoom } from './room.js';
+export { createRealtimeSessionStore } from './session.js';
 
 export type {
   RealtimeSnapshotHistory,
@@ -12,7 +13,15 @@ export type {
   RealtimeRateLimitOptions
 } from './rate-limit.js';
 export type {
+  RealtimeSessionRecord,
+  RealtimeSessionResumeInput,
+  RealtimeSessionResumeResult,
+  RealtimeSessionStore,
+  RealtimeSessionStoreOptions
+} from './session.js';
+export type {
   RealtimeCommandEnqueueResult,
+  RealtimeRoomJoinOptions,
   RealtimeRoomOptions,
   RealtimeRoomStats,
   RealtimeRoomStepResult,

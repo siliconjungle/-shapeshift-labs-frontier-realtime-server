@@ -17,10 +17,10 @@ This package sits above [`@shapeshift-labs/frontier-realtime`](https://www.npmjs
 - [`@shapeshift-labs/frontier-schema`](https://www.npmjs.com/package/@shapeshift-labs/frontier-schema): command and state validation contracts.
 - [`@shapeshift-labs/frontier-logging`](https://www.npmjs.com/package/@shapeshift-labs/frontier-logging): room tick, latency, and rejection diagnostics.
 
-Planned companion repositories:
+Companion repositories:
 
-- [`@shapeshift-labs/frontier-realtime-websocket`](https://github.com/siliconjungle/-shapeshift-labs-frontier-realtime-websocket): planned WebSocket transport for realtime commands and snapshots.
-- [`@shapeshift-labs/frontier-game`](https://github.com/siliconjungle/-shapeshift-labs-frontier-game): planned game-facing entity, component, player, room, ownership, and replication vocabulary above realtime.
+- [`@shapeshift-labs/frontier-realtime-websocket`](https://github.com/siliconjungle/-shapeshift-labs-frontier-realtime-websocket): WebSocket transport for realtime commands, snapshots, deltas, and resume joins.
+- [`@shapeshift-labs/frontier-game`](https://github.com/siliconjungle/-shapeshift-labs-frontier-game): game-facing entity, component, player, room, ownership, spatial interest, and replication vocabulary above realtime.
 
 ## Install
 
@@ -68,6 +68,7 @@ console.log(result.snapshot);
 import {
   createRateLimiter,
   createRealtimeRoom,
+  createRealtimeSessionStore,
   createSnapshotHistory,
   type RealtimeServerRoom
 } from '@shapeshift-labs/frontier-realtime-server';
@@ -96,6 +97,12 @@ const step = room.step();
 
 Room steps return accepted command acknowledgements, rejected command records, the authoritative state, an authoritative snapshot, and server messages that can be passed to a transport layer.
 
+### Session Resume
+
+Rooms issue `sessionId` and `resumeToken` values in welcome messages by default. Passing them back to `join(clientId, { sessionId, resumeToken, lastSeenTick })` resumes the client session, preserves the last accepted command sequence, and lets transports reconnect without treating the client as a brand-new participant.
+
+`createRealtimeSessionStore()` is also exported behind `./session` for custom room/session orchestration.
+
 ### Snapshot History
 
 `createSnapshotHistory(options)` keeps a bounded tick-sorted snapshot history for replay, debug inspection, and lag-compensation queries.
@@ -121,8 +128,10 @@ if (!limiter.allow(clientId).allowed) {
 
 ```ts
 import { createSnapshotHistory } from '@shapeshift-labs/frontier-realtime-server/history';
+import { appendRealtimeStepToEventLog } from '@shapeshift-labs/frontier-realtime-server/event-log';
 import { createRateLimiter } from '@shapeshift-labs/frontier-realtime-server/rate-limit';
 import { createRealtimeRoom } from '@shapeshift-labs/frontier-realtime-server/room';
+import { createRealtimeSessionStore } from '@shapeshift-labs/frontier-realtime-server/session';
 ```
 
 ## Package Scope
@@ -133,6 +142,8 @@ This package intentionally owns only server-side realtime primitives:
 - Command queueing, sequence checks, validation hooks, and rejection records.
 - Per-tick command caps and standalone token-bucket rate limits.
 - Bounded authoritative snapshot history.
+- Session records for reconnect/resume.
+- Optional `frontier-event-log` replay helpers behind `./event-log`.
 - Server message records for future transports.
 
 It does not own WebSocket transport, browser clients, CRDT collaboration sync, rendering, physics, durable persistence, entity/component gameplay APIs, or anti-cheat policy beyond command validation hooks. Those belong in higher packages or application code.
@@ -164,10 +175,10 @@ Latest local package benchmark on Node v26.1.0, darwin arm64, 9 rounds:
 
 | Fixture | Median | p95 |
 | --- | ---: | ---: |
-| Room enqueue/process 128 commands | 60.30 us | 66.71 us |
-| Room idle step | 2.72 us | 2.89 us |
-| Snapshot history push/query | 8.04 us | 8.25 us |
-| Token bucket allow 128 commands | 1.75 us | 1.78 us |
+| Room enqueue/process 128 commands | 97.73 us | 98.39 us |
+| Room idle step | 3.84 us | 4.34 us |
+| Snapshot history push/query | 8.95 us | 9.42 us |
+| Token bucket allow 128 commands | 1.87 us | 2.04 us |
 
 These are Frontier-only package measurements, not competitor comparisons.
 
