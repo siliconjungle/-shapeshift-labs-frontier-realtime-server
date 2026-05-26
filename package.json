@@ -1,11 +1,90 @@
 {
   "name": "@shapeshift-labs/frontier-realtime-server",
-  "version": "0.0.0",
-  "private": true,
-  "description": "Reserved placeholder for Frontier authoritative realtime server runtime.",
+  "version": "0.1.0",
+  "description": "Authoritative room, tick, command validation, rate-limit, and snapshot-history runtime for Frontier realtime.",
+  "type": "module",
+  "sideEffects": false,
   "repository": {
     "type": "git",
     "url": "git+ssh://git@github.com/siliconjungle/-shapeshift-labs-frontier-realtime-server.git"
   },
-  "license": "MIT"
+  "homepage": "https://github.com/siliconjungle/-shapeshift-labs-frontier-realtime-server#readme",
+  "bugs": {
+    "url": "https://github.com/siliconjungle/-shapeshift-labs-frontier-realtime-server/issues"
+  },
+  "license": "MIT",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    },
+    "./history": {
+      "types": "./dist/history.d.ts",
+      "import": "./dist/history.js",
+      "default": "./dist/history.js"
+    },
+    "./rate-limit": {
+      "types": "./dist/rate-limit.d.ts",
+      "import": "./dist/rate-limit.js",
+      "default": "./dist/rate-limit.js"
+    },
+    "./room": {
+      "types": "./dist/room.d.ts",
+      "import": "./dist/room.js",
+      "default": "./dist/room.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "typesVersions": {
+    "*": {
+      "history": [
+        "./dist/history.d.ts"
+      ],
+      "rate-limit": [
+        "./dist/rate-limit.d.ts"
+      ],
+      "room": [
+        "./dist/room.d.ts"
+      ],
+      "*": [
+        "./dist/index.d.ts"
+      ]
+    }
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE",
+    "benchmarks/package-bench.mjs"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "@shapeshift-labs/frontier-realtime": "^0.1.0"
+  },
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "npm run build && npm run typecheck && node test/smoke.mjs && node test/fuzz.mjs --cases 300 && node test/package-boundaries.mjs",
+    "prepack": "npm run test",
+    "typecheck": "node typecheck.mjs",
+    "fuzz": "npm run build && node test/fuzz.mjs",
+    "bench": "npm run build && node benchmarks/package-bench.mjs",
+    "pack:dry": "npm pack --dry-run"
+  },
+  "keywords": [
+    "frontier",
+    "realtime",
+    "server",
+    "authoritative",
+    "multiplayer",
+    "tick",
+    "snapshot"
+  ],
+  "devDependencies": {
+    "typescript": "^6.0.3"
+  }
 }
